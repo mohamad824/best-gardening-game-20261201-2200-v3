@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Verdant Reach 3D — Restore the Island</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #87bfe8;
+    font-family: "Segoe UI", Verdana, Geneva, sans-serif; color: #fff; }
+  #scene { position: fixed; inset: 0; }
+  canvas { display: block; }
+  .panel { position: fixed; background: rgba(18, 38, 26, 0.88); border: 2px solid rgba(255,255,255,0.35);
+    border-radius: 12px; padding: 8px 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.35); z-index: 5; }
+  #topbar { top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 16px;
+    align-items: center; font-size: 17px; font-weight: 700; white-space: nowrap; }
+  #topbar .sub { font-size: 13px; font-weight: 600; opacity: 0.9; }
+  #greenbar { width: 130px; height: 12px; background: rgba(255,255,255,0.2); border-radius: 6px; overflow: hidden; }
+  #greenfill { height: 100%; background: linear-gradient(90deg, #7ed957, #2e9e4f); width: 8%; }
+  #seedbag { top: 76px; left: 10px; width: 214px; }
+  #seedbag h3, #orders h3, #buildpanel h3 { font-size: 14px; letter-spacing: 0.06em; margin-bottom: 5px; color: #ffe9a8; }
+  .seedrow { display: flex; align-items: center; gap: 5px; padding: 2px 3px; border-radius: 6px;
+    cursor: pointer; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .seedrow:hover { background: rgba(255,255,255,0.12); }
+  .seedrow.sel { background: rgba(255, 233, 168, 0.3); outline: 1px solid #ffe9a8; }
+  .swatch { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.4); flex: none; }
+  .seedrow .cnt { margin-left: auto; font-size: 11.5px; opacity: 0.9; white-space: nowrap; }
+  .seedrow .buy { background: #2e9e4f; color: #fff; border: none; border-radius: 5px; padding: 1px 6px;
+    font-size: 12px; font-weight: 700; cursor: pointer; }
+  #orders { top: 76px; right: 10px; width: 232px; }
+  .orderrow { font-size: 14px; font-weight: 600; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.25); }
+  .orderrow .pay { color: #ffe9a8; }
+  .orderrow button { background: #e0a32e; border: none; border-radius: 5px; padding: 2px 8px; font-weight: 700; cursor: pointer; }
+  #harvestbox { margin-top: 6px; font-size: 13px; line-height: 1.5; }
+  #toolbar { bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: stretch; }
+  .toolbtn { background: rgba(255,255,255,0.14); border: 2px solid rgba(255,255,255,0.3); color: #fff;
+    border-radius: 10px; padding: 7px 12px; font-size: 14px; font-weight: 700; cursor: pointer; text-align: center; }
+  .toolbtn small { display: block; font-size: 11px; font-weight: 600; opacity: 0.85; }
+  .toolbtn.sel { background: #ffe9a8; color: #21351f; border-color: #fff; }
+  #endday { background: #2e9e4f; border-color: #bff0c8; font-size: 16px; padding: 7px 18px; }
+  #buildpanel { bottom: 92px; left: 50%; transform: translateX(-50%); width: 560px; display: none; }
+  .buildrow { display: flex; gap: 8px; align-items: center; font-size: 13.5px; font-weight: 600; padding: 3px 0; }
+  .buildrow button { margin-left: auto; background: #2e9e4f; color: #fff; border: none; border-radius: 6px;
+    padding: 3px 10px; font-weight: 700; cursor: pointer; }
+  .buildrow button:disabled { background: #666; cursor: default; }
+  #toast { bottom: 96px; left: 50%; transform: translateX(-50%); font-size: 16px; font-weight: 700;
+    display: none; background: rgba(60, 44, 8, 0.92); }
+  #help { bottom: 12px; right: 10px; font-size: 12px; line-height: 1.5; max-width: 240px; }
+  #minimap { bottom: 12px; left: 10px; padding: 6px; }
+  #minimap canvas { border-radius: 6px; }
+  #autotest-results { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); z-index: 20;
+    background: rgba(0,0,0,0.9); color: #9f9; font-family: monospace; font-size: 13px; padding: 12px;
+    white-space: pre; display: none; max-height: 80vh; overflow: auto; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div class="panel" id="topbar"></div>
+<div class="panel" id="seedbag"></div>
+<div class="panel" id="orders"></div>
+<div class="panel" id="buildpanel"></div>
+<div class="panel" id="toolbar"></div>
+<div class="panel" id="toast"></div>
+<div class="panel" id="minimap"><canvas id="minicanvas" width="120" height="120"></canvas></div>
+<div class="panel" id="help">Drag: orbit &nbsp;·&nbsp; Right-drag / WASD: pan &nbsp;·&nbsp; Wheel: zoom<br>
+Keys 1–5: tools &nbsp;·&nbsp; Space: End Day &nbsp;·&nbsp; Click a plot to work it.<br>
+Click dead trees for wood. Refill the can at the pond or well.</div>
+<div id="autotest-results"></div>
+<script src="vendor/three.min.js"></script>
+<script src="src/data.js"></script>
+<script src="src/save.js"></script>
+<script src="src/terrain.js"></script>
+<script src="src/world.js"></script>
+<script src="src/crops.js"></script>
+<script src="src/gardener.js"></script>
+<script src="src/animals.js"></script>
+<script src="src/weather.js"></script>
+<script src="src/camera.js"></script>
+<script src="src/logic.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/shots.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
